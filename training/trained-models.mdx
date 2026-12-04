@@ -3,7 +3,7 @@ title: "Trained models"
 description: "Where a job's weights are saved, how a completed job becomes a gb_trained_models row, how inference picks a model, and how to add an inference endpoint."
 ---
 
-`ml_sidecar/ai_train/ai_train_core/trained_model.py`, `model_train.py`, `inference.py`, `ml_sidecar/ai_train/api/api.py`, `ml_sidecar/ai_train/app.py`, `internal/api/training/models.go`, `internal/training/monitor.go`, `internal/sys/ml_sidecar/inference.go`, `internal/db/relational/`
+`ml_sidecar/ai_train/ai_train_core/trained_model.py`, `model_train.py`, `inference.py`, `ml_sidecar/ai_train/api/api.py`, `ml_sidecar/ai_train/app.py`, `go/internal/api/training/models.go`, `go/internal/training/monitor.go`, `go/internal/sys/ml_sidecar/inference.go`, `go/internal/db/relational/`
 
 A trained model is a set of weights: for the LoRA fine-tuning the ML sidecar does, the few files of an adapter (`adapter_config.json`, `adapter_model.safetensors`, the tokenizer files). Each job that **completes** makes a **new** trained model, one row of the `gb_trained_models` table, so a user can train many models of the same type with other data, steps or size, and every one stays available to run inference on. A cancelled or failed job saves nothing.
 
@@ -35,7 +35,7 @@ The weights live on the provider's **models volume** (Modal: `ML_SIDECAR_VOL_MOD
 
 1. The training container saves the adapter in `/models/trained/<job_id>` and lists its files with their sizes and sha256 (`ai_train_core/trained_model.py`).
 2. The job's `completed` event carries that as `model`: `{base_model, model_size, path, files: [{path, size_bytes, sha256}], size_bytes, num_examples, dataset_sha256, params}`. `path` is relative to the models volume; `dataset_sha256` is the digest of the dataset file the container actually read (the file of that name can be uploaded again with other content); `params` are the LoRA rank and alpha, dropout, learning rate, batch size, gradient accumulation, sequence length and 4-bit flag.
-3. The Go monitor records it **before** it stores the event (`internal/training/monitor.go`; the monitor is described in [Training progress](/training/jobs#training-progress)), so a failure to record makes the event stream retry instead of losing the model. The row (`gb_trained_models`): `run_id` (the job's `gb_training_job_runs` row; null if that row is deleted later), unique `job_id`, `name` (made from size, dataset, steps and the start of the job ID, e.g. `4b-mine.jsonl-100steps-1a2b3c4d`; not unique, there is no rename), `base_model`, `model_size`, `dataset`, `dataset_sha256`, `num_examples`, `num_train_steps`, `final_loss`, `params`, `path`, `files`, `size_bytes`, `created_at`. `params` and `files` are JSON text on both SQLite and PostgreSQL. `job_id` is unique and the insert ignores a duplicate, so a replayed `completed` event (a restart) makes no second row.
+3. The Go monitor records it **before** it stores the event (`go/internal/training/monitor.go`; the monitor is described in [Training progress](/training/jobs#training-progress)), so a failure to record makes the event stream retry instead of losing the model. The row (`gb_trained_models`): `run_id` (the job's `gb_training_job_runs` row; null if that row is deleted later), unique `job_id`, `name` (made from size, dataset, steps and the start of the job ID, e.g. `4b-mine.jsonl-100steps-1a2b3c4d`; not unique, there is no rename), `base_model`, `model_size`, `dataset`, `dataset_sha256`, `num_examples`, `num_train_steps`, `final_loss`, `params`, `path`, `files`, `size_bytes`, `created_at`. `params` and `files` are JSON text on both SQLite and PostgreSQL. `job_id` is unique and the insert ignores a duplicate, so a replayed `completed` event (a restart) makes no second row.
 4. A `completed` event without `model` (a Modal app that was not redeployed) records nothing and logs a warning. Existing databases get the table the next time the server starts (`CREATE TABLE IF NOT EXISTS`); there is nothing to migrate.
 
 ## How inference runs
@@ -69,10 +69,10 @@ client / admin UI ── POST /v1/gb/training/models/{id}/infer ──► Go ser
 There are three layers, and a new endpoint touches one or more of them. Redeploy the Modal app after a change to the Python side (the training view's `Redeploy`), or the running app keeps the old code.
 
 1. **A new Go endpoint over trained models** (no Python change; for example a batch call, or a different default):
-   - write the handler next to `InferOf` in `internal/api/training/models.go`: pick the database (`pick`), read the model with `relational.GetTrainedModel`, and take `ModelSize` and `Path` **from the record, never from the request**;
-   - if it needs something new from the ML sidecar, add a method to `internal/sys/ml_sidecar/inference.go` (a long call uses `postVia(ctx, c.stream, …)`, which has no overall timeout) and to the `Inferer` interface in `models.go` (the fake ML sidecar of the tests implements it);
-   - register it in `registerTraining` (`internal/sys/server/server.go`);
-   - test it with the fake ML sidecar (`internal/api/training/models_test.go`).
+   - write the handler next to `InferOf` in `go/internal/api/training/models.go`: pick the database (`pick`), read the model with `relational.GetTrainedModel`, and take `ModelSize` and `Path` **from the record, never from the request**;
+   - if it needs something new from the ML sidecar, add a method to `go/internal/sys/ml_sidecar/inference.go` (a long call uses `postVia(ctx, c.stream, …)`, which has no overall timeout) and to the `Inferer` interface in `models.go` (the fake ML sidecar of the tests implements it);
+   - register it in `registerTraining` (`go/internal/sys/server/server.go`);
+   - test it with the fake ML sidecar (`go/internal/api/training/models_test.go`).
 2. **A new ML sidecar route** (a new kind of request to the Modal app):
    - add `("METHOD", "/path")` to `ROUTES` in `ml_sidecar/routes.py`: the ML sidecar forwards the route to its backend untouched, it does not parse the body;
    - add the handler to `create_api` in `ml_sidecar/ai_train/api/api.py`: validate the input (`bad_model_size`, `valid_model_path`), call an injected function with `run_in_threadpool`;

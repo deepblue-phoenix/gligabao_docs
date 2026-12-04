@@ -3,7 +3,7 @@ title: "Training data audit"
 description: "The Audit button of a trained model: it is asked its own fine-tuning dataset's questions and an LLM judges the answers, to check that the training took and to find bad training data. Not an eval: it says nothing about generalization."
 ---
 
-`evals/training/`, `internal/api/training/audits.go`, `internal/api/training/runs.go`, `internal/api/training/runs_stream.go`, `internal/db/relational/model/trained_model_run.go`, `internal/db/relational/{sqlite,postgres}/db_trained_model_audit.go`, `admin_ui/src/training.ts`
+`evals/training/`, `go/internal/api/training/audits.go`, `go/internal/api/training/runs.go`, `go/internal/api/training/runs_stream.go`, `go/internal/db/relational/model/trained_model_run.go`, `go/internal/db/relational/{sqlite,postgres}/db_trained_model_audit.go`, `admin_ui/src/training.ts`
 
 A **training data audit** (an *audit*, a `TrainedModelRun` of kind `audit` in the code) asks a trained model the questions of its **own fine-tuning dataset** and has an external LLM judge how closely its answers reproduce the dataset's. Every case is something the model was trained on, so the score is a sanity check of the training, not a measure of how well the model works on new inputs. It is what practitioners call a *training set sanity check* or *training data audit*:
 
@@ -11,7 +11,7 @@ A **training data audit** (an *audit*, a `TrainedModelRun` of kind `audit` in th
 - **Is the training data clean?** (data auditing) The examples the model keeps failing are often the bad ones: label noise, ambiguous prompts, contradictory completions, broken formatting.
 - **Does it replicate or generalize?** (fidelity check) Near-verbatim answers on every example, with nothing learned in between, is what overfitting looks like.
 
-An audit is **not an eval**. An [eval of a trained model](/evals/training) is for cases the model never saw, which is the only way to measure generalization. The two have their own tables and their own endpoint to start one, and share the rest (see [Audit or eval](#audit-or-eval)). The code is the eval subsystem [`evals/training`](https://github.com/deepblue-phoenix/gligabao/blob/main/evals/training/README.md) (the logic, shared with the evals), `internal/api/training/audits.go` (the endpoint that starts an audit) and `runs.go` (the manager and the background runner, shared with the evals).
+An audit is **not an eval**. An [eval of a trained model](/evals/training) is for cases the model never saw, which is the only way to measure generalization. The two have their own tables and their own endpoint to start one, and share the rest (see [Audit or eval](#audit-or-eval)). The code is the eval subsystem [`evals/training`](https://github.com/deepblue-phoenix/gligabao/blob/main/evals/training/README.md) (the logic, shared with the evals), `go/internal/api/training/audits.go` (the endpoint that starts an audit) and `runs.go` (the manager and the background runner, shared with the evals).
 
 ## What happens
 
@@ -34,8 +34,8 @@ Reading the result: a mean score near 5 means the model reproduces its training 
 | Measures | memorization and fit; data quality | generalization |
 | Run (Go) | `relational.TrainedModelRun`, kind `audit`, with `Dataset` and `DatasetSHA256` | the same type, kind `eval`, with `Eval` |
 | Case (Go) | `relational.TrainedModelCase`, no `Name` (a dataset example has none) | the same type, with the case's `Name` |
-| Start | `internal/api/training/audits.go`, `POST /v1/gb/training/models/{id}/audits` | `internal/api/training/evals.go`, `POST /v1/gb/training/models/{id}/evals` |
-| Follow, cancel, list | `internal/api/training/runs.go` and `/v1/gb/training/audits/{id}[/events\|/cancel]`, `/models/{id}/audits` | the same code, at `/v1/gb/training/evals/{id}[/events\|/cancel]`, `/models/{id}/evals`; the same JSON shapes |
+| Start | `go/internal/api/training/audits.go`, `POST /v1/gb/training/models/{id}/audits` | `go/internal/api/training/evals.go`, `POST /v1/gb/training/models/{id}/evals` |
+| Follow, cancel, list | `go/internal/api/training/runs.go` and `/v1/gb/training/audits/{id}[/events\|/cancel]`, `/models/{id}/audits` | the same code, at `/v1/gb/training/evals/{id}[/events\|/cancel]`, `/models/{id}/evals`; the same JSON shapes |
 | Tables | `gb_training_audit_runs`, `gb_training_audit_cases` | the `training` rows of the universal eval tables, `gb_training_eval_run_meta`, `gb_training_case_meta` |
 | Experiments | none | training experiments |
 | Judge calls in `gb_inferences` | `training_audit_judge` | `training_eval_judge` |
@@ -59,7 +59,7 @@ An audit run has `id`, `trained_model_id`, `kind` (`audit`), `status`, `dataset`
 
 ## Tables
 
-An audit has two tables of its own, not rows of the universal eval tables: it has no experiments and no knowledge-style case definitions to share with them. Both are created on start-up (SQLite and PostgreSQL); deleting a trained model deletes its audits. The full description is in `internal/db/relational/sqlite/db_schema.go`.
+An audit has two tables of its own, not rows of the universal eval tables: it has no experiments and no knowledge-style case definitions to share with them. Both are created on start-up (SQLite and PostgreSQL); deleting a trained model deletes its audits. The full description is in `go/internal/db/relational/sqlite/db_schema.go`.
 
 | table | what it stores |
 |---|---|

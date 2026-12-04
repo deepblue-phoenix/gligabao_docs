@@ -3,7 +3,7 @@ title: "Modal app lifecycle"
 description: "List the active Modal apps of this system; deploy, watch, cancel and stop each one, and list their volumes, from the ML sidecar and the admin UI, without the modal CLI."
 ---
 
-`ml_sidecar/backends/modal_backend.py`, `ml_sidecar/backends/actions.py`, `ml_sidecar/ai_train/deploy_modal.py`, `ml_sidecar/ai_train/stop_modal.py`, `ml_sidecar/ai_train/list_volumes.py`, `ml_sidecar/ai_train/list_apps.py`, `ml_sidecar/ai_train/inference_containers.py`, `internal/api/admin/ml_sidecar.go`, `admin_ui/src/actions.ts`
+`ml_sidecar/backends/modal_backend.py`, `ml_sidecar/backends/actions.py`, `ml_sidecar/ai_train/deploy_modal.py`, `ml_sidecar/ai_train/stop_modal.py`, `ml_sidecar/ai_train/list_volumes.py`, `ml_sidecar/ai_train/list_apps.py`, `ml_sidecar/ai_train/inference_containers.py`, `go/internal/api/admin/ml_sidecar.go`, `admin_ui/src/actions.ts`
 
 The training code runs on [Modal](https://modal.com) as an app (`gligabao-train` by default). The [ML sidecar](/operations/ml-sidecar) is what talks to Modal, and since gligabao 0.34.0 it also manages the app's **lifecycle**: you can see the active Modal apps of this system, deploy and redeploy them, watch the build live, cancel it, stop the app, and list the volumes it uses, all from the **training** view of the admin UI or over HTTP. None of this needs the `modal` CLI, a login or a `~/.modal.toml`: the ML sidecar uses the Modal SDK with the tokens in its environment. The CLI commands in [Running on Modal](/training/running) still work and do the same thing; the ML sidecar is the way to do it from the admin panel, or on a machine that has no CLI (the ML sidecar container).
 

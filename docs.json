@@ -31,7 +31,7 @@
           },
           {
             "group": "Algorithms",
-            "pages": ["algos/overview", "algos/gcnii-link"]
+            "pages": ["algos/overview", "algos/gcnii-link", "algos/gatii", "algos/gcnii-core", "algos/gcnii-core-embedding"]
           },
           {
             "group": "Evals",

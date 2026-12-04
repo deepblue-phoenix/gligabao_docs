@@ -9,6 +9,12 @@ Technical guides to the algorithms inside gligabao. Each guide is one page that 
   <Card title="GCNII* link prediction" icon="diagram-project" href="/algos/gcnii-link">
     Score the links of a new node to a cluster with the per-user GCNII* model: the cosine method, the trained link head, training, testing and the weights file.
   </Card>
+  <Card title="GATII*" icon="diagram-project" href="/algos/gatii">
+    GCNII* with learned graph attention instead of the fixed propagation matrix: the maths, how to train it (`attention`) and its weights file.
+  </Card>
+  <Card title="gcnii-core" icon="microchip" href="/algos/gcnii-core">
+    The `no_std` Rust crate with all the maths of GCNII* and GATII*, usable from Rust and C without an OS or an allocator; see also the [embedding guide](/algos/gcnii-core-embedding).
+  </Card>
 </CardGroup>
 
 The standalone HTML version of this section is [algos/index.html](/algos/index.html).

@@ -3,7 +3,7 @@ title: "Training datasets"
 description: "The dataset file format, the training datasets directory and its dataset.toml manifests, how the Go server lists training datasets, and how a dataset reaches the ML sidecar inside a job start."
 ---
 
-`internal/api/training/manifest.go`, `internal/api/training/datasets.go`, `internal/training/` (`DatasetStore`, `DirStore`, `S3Store`), `internal/db/relational/model/training_dataset.go`, `ml_sidecar/ai_train/api/models.py`, `ml_sidecar/ai_train/ai_train_core/dataset.py`, `ml_sidecar/ai_train/ai_train_core/prompt_format.py`, `ml_sidecar/ai_train/training_data.py`, `build/datasets_training/`
+`go/internal/api/training/manifest.go`, `go/internal/api/training/datasets.go`, `go/internal/training/` (`DatasetStore`, `DirStore`, `S3Store`), `go/internal/db/relational/model/training_dataset.go`, `ml_sidecar/ai_train/api/models.py`, `ml_sidecar/ai_train/ai_train_core/dataset.py`, `ml_sidecar/ai_train/ai_train_core/prompt_format.py`, `ml_sidecar/ai_train/training_data.py`, `build/datasets_training/`
 
 A training dataset is a `.jsonl` file in a subdirectory of the training datasets directory, described by a `dataset.toml` manifest. **Datasets are managed by the Go server alone**: it reads the manifests, keeps the datasets' records and serves the REST endpoints that external clients and the admin UI use. The ML sidecar and the Modal app have no dataset endpoints; they only store a dataset internally, on the data volume (`/data`), when a job needs it. A training dataset is separate from a memory [dataset](/concepts/datasets), which is a container of artifacts, entities and edges in the database.
 

@@ -14,8 +14,8 @@ The schema is created on startup. SQLite takes its file from `serve --db` (defau
 
 All SQL lives in the backend packages, each with its own schema and dialect; the rest of the code calls routing functions that dispatch to the backend in use:
 
-- Datasets and the LLM call log: `internal/db/relational` (`sqlite`, `postgres`).
-- The knowledge graph (artifacts, entities, edges): `internal/db/graph` (currently `sqlite` and `postgres` tables in the same database; dedicated graph databases are meant to be added there).
+- Datasets and the LLM call log: `go/internal/db/relational` (`sqlite`, `postgres`).
+- The knowledge graph (artifacts, entities, edges): `go/internal/db/graph` (currently `sqlite` and `postgres` tables in the same database; dedicated graph databases are meant to be added there).
 
 ## Tests
 

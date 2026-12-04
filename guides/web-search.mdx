@@ -5,7 +5,7 @@ description: "Enrich what is remembered with the latest world events about key e
 
 `POST /v1/gb/remember` can enrich what it remembers with the **latest world events** about the key entities of the text. With `"web_search": true`, after the text is stored as usual, the pipeline searches the web for the entities the text is about, and remembers what it finds: each result is an [artifact](/concepts/artifacts) of its own, of kind `web_search`, and the entities and facts it mentions are stored in the graph like any other. The request, the response and the rest of the pipeline are in [Remember](/api-reference/remember).
 
-Code: `internal/memory/memory_remember/remember_websearch.go` (the stage), `internal/llm/websearch.go` (the Anthropic call), `internal/db/graph/` (the artifact).
+Code: `go/internal/memory/memory_remember/remember_websearch.go` (the stage), `go/internal/llm/websearch.go` (the Anthropic call), `go/internal/db/graph/` (the artifact).
 
 ## When it is available
 

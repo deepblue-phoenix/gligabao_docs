@@ -4,6 +4,17 @@ All notable changes to the gligabao documentation site are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this site is versioned on its own with
 [Semantic Versioning](https://semver.org/) (separately from `../gligabao`).
 
+## [0.69.0] - 2026-12-04
+
+Documents gligabao 0.260.0 to 0.261.1 (GATII*, gcnii-core, Go code moved to `go/`).
+
+### Added
+- New pages in **Algorithms**: **GATII\*** (`algos/gatii`, GCNII\* with learned graph attention, `attention` option of the training jobs and of sargo), **gcnii-core** (`algos/gcnii-core`, the `no_std` crate with the maths of both models, used from Rust and C) and **Embedding gcnii-core** (`algos/gcnii-core-embedding`, its constraints and a step by step guide).
+- Per-user models page: the `attention` setting of a training job and links to the new pages.
+
+### Changed
+- All Go code paths now start with `go/` (`go/internal/...`, `go/cmd/...`): the Go code moved into the `go/` module.
+
 ## [0.68.1] - 2026-12-05
 
 Documents gligabao 0.256.0 to 0.258.0 (code language detection).

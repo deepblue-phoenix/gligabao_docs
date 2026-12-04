@@ -3,7 +3,7 @@ title: "Training jobs"
 description: "The TrainingJob struct, the training endpoints that start and list jobs and stream their progress, the gb_training_job_runs and gb_training_job_events tables and the Go client calls."
 ---
 
-`internal/sys/ml_sidecar/training_jobs.go`, `internal/sys/ml_sidecar/training_events.go`, `internal/api/training/jobs.go`, `internal/training/monitor.go`, `internal/db/relational/model/training_job_run.go`, `ml_sidecar/ai_train/api/models.py`, `admin_ui/src/training.ts`
+`go/internal/sys/ml_sidecar/training_jobs.go`, `go/internal/sys/ml_sidecar/training_events.go`, `go/internal/api/training/jobs.go`, `go/internal/training/monitor.go`, `go/internal/db/relational/model/training_job_run.go`, `ml_sidecar/ai_train/api/models.py`, `admin_ui/src/training.ts`
 
 How the Go server starts a training job through the ML sidecar, follows its progress and keeps track of it. The Go server talks only to the ML sidecar; the ML sidecar proxies each call to the Modal web API, so every ML sidecar answer below is Modal's, passed on unchanged. The [overview](/training/overview#how-a-job-starts) shows the flow.
 
@@ -24,7 +24,7 @@ The ML sidecar reports a started job as a `TrainingJob`; the Go client decodes t
 The two definitions:
 
 - **Python**, `ml_sidecar/ai_train/api/models.py`: the pydantic model `TrainingJob`. `job_id` has a minimum length of 1, `num_train_steps` must be greater than 0, and a naive `started_at` is treated as local time and converted to UTC.
-- **Go**, `internal/sys/ml_sidecar/training_jobs.go`: `ml_sidecar.TrainingJob`, with the JSON tags above (`StartedAt` is a `time.Time`).
+- **Go**, `go/internal/sys/ml_sidecar/training_jobs.go`: `ml_sidecar.TrainingJob`, with the JSON tags above (`StartedAt` is a `time.Time`).
 
 Example answer of `POST /training/job_start`:
 
@@ -110,7 +110,7 @@ Every job the ML sidecar reports as started is a new row, even if an identical o
 
 ## Training progress
 
-A job reports as it runs. The training container writes [events](/training/ml-sidecar-api#progress-events) (status changes, and the step and loss of every trainer log) and the ML sidecar streams them at `GET /training/job_events`. The **training monitor** of the Go server (`internal/training/monitor.go`) follows that stream for every job started through the start endpoint (the same monitor, endpoints, run rows and feed serve every model type: a **backend** (`training.Backend`) says where a kind of job runs, `MLSidecarBackend` for `lora`, `internal/training/gcnii` for the GCNII* classifier on sargo, whose events have `provider_type` `sargo`: a `status` running, one `progress` per finished epoch with its loss, and the end as `completed` with the scores in its `data`, `failed` or `cancelled`):
+A job reports as it runs. The training container writes [events](/training/ml-sidecar-api#progress-events) (status changes, and the step and loss of every trainer log) and the ML sidecar streams them at `GET /training/job_events`. The **training monitor** of the Go server (`go/internal/training/monitor.go`) follows that stream for every job started through the start endpoint (the same monitor, endpoints, run rows and feed serve every model type: a **backend** (`training.Backend`) says where a kind of job runs, `MLSidecarBackend` for `lora`, `go/internal/training/gcnii` for the GCNII* classifier on sargo, whose events have `provider_type` `sargo`: a `status` running, one `progress` per finished epoch with its loss, and the end as `completed` with the scores in its `data`, `failed` or `cancelled`):
 
 - it stores each event in `gb_training_job_events` and updates the job's row: `status` follows the status events, `last_step` and `last_loss` the progress events, and the end sets `final_loss` (`completed`), `error` (`failed`, `cancelled`) and `finished_at`;
 - it forwards each event, completed with the job (`run_id`, `job_id`, and the `user_id` for the hooks), to the SSE feed and to the `Hooks.TrainingEvents` callbacks (see [Hooks](/embedding/hooks#training-events));
@@ -222,7 +222,7 @@ Database files created by an earlier version are not migrated: delete the SQLite
 
 ## The Go client
 
-`internal/sys/ml_sidecar` is the only package that knows the ML sidecar's HTTP API (see [The Go client](/operations/ml-sidecar#the-go-client)).
+`go/internal/sys/ml_sidecar` is the only package that knows the ML sidecar's HTTP API (see [The Go client](/operations/ml-sidecar#the-go-client)).
 
 ```go
 c := ml_sidecar.New("")   // "" is ml_sidecar.DefaultBaseURL
@@ -244,4 +244,4 @@ err = c.StreamTrainingJobEvents(ctx, job.JobID, 0, func(ev ml_sidecar.TrainingEv
 
 `Infer(ctx, ml_sidecar.InferRequest{Prompt, ModelSize, ModelPath, ...})` calls `POST /infer/query` and waits as long as the context allows (a cold start takes minutes); a generation that fails on the ML sidecar is a `*ml_sidecar.InferError`. `CancelTrainingJob(ctx, jobID)` calls `POST /training/job_cancel` (a `*ml_sidecar.StatusError` with 404 or 409 for an unknown or finished job). `StartTrainingJob` returns an error for a negative `NumTrainSteps`, for any status other than 200 from the ML sidecar (a `*ml_sidecar.StatusError`), for a body that is not the expected JSON, and for an answer without a `job_id`. `StreamTrainingJobEvents` returns nil when the ML sidecar ends the stream (after the job's last event, or after the ML sidecar's time limit; reconnect with `from` = the last `Seq` + 1), `fn`'s error if `fn` fails, the context's error when it is done, and an error for a failed connection, a bad status or an event that is not JSON. The optional fields of `ml_sidecar.TrainingEvent` are pointers, nil when the event does not have them. There are no dataset calls: the ML sidecar has no dataset endpoints, and a dataset travels in `DatasetContent` (see [Training datasets](/training/datasets#how-a-dataset-reaches-the-ml-sidecar)).
 
-The tests (`internal/sys/ml_sidecar/*_test.go`, `internal/api/training/*_test.go`) run against an `httptest` server and a fake ML sidecar, so they need neither Python nor a cloud account.
+The tests (`go/internal/sys/ml_sidecar/*_test.go`, `go/internal/api/training/*_test.go`) run against an `httptest` server and a fake ML sidecar, so they need neither Python nor a cloud account.

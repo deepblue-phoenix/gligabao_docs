@@ -3,13 +3,13 @@ title: "ML sidecar"
 description: "The FastAPI service the Go server talks to, and that proxies every request to its backend (Modal): its routes, backends, settings, container and Go client."
 ---
 
-`ml_sidecar/`, `ml_sidecar/routes.py`, `ml_sidecar/backends/`, `ml_sidecar/ml_sidecar_config.py`, `ml_sidecar/ai_train/`, `Dockerfile`, `docker-compose.yml`, `internal/sys/ml_sidecar/ml_sidecar.go`, `internal/sys/ml_sidecar/training_jobs.go`, `internal/sys/ml_sidecar/training_events.go`
+`ml_sidecar/`, `ml_sidecar/routes.py`, `ml_sidecar/backends/`, `ml_sidecar/ml_sidecar_config.py`, `ml_sidecar/ai_train/`, `Dockerfile`, `docker-compose.yml`, `go/internal/sys/ml_sidecar/ml_sidecar.go`, `go/internal/sys/ml_sidecar/training_jobs.go`, `go/internal/sys/ml_sidecar/training_events.go`
 
 The ML sidecar is a small Python service that runs next to the Go server. **The Go server only ever talks to the ML sidecar, and the ML sidecar proxies to the compute backend (Modal today).** The Go code never calls Modal or any other provider, never holds provider credentials and never learns what runs behind the ML sidecar's REST API.
 
 ```
 Go server ── HTTP ──► ML sidecar (ml_sidecar/, FastAPI) ── HTTP ──► backend: web API of the Modal app (ml_sidecar/ai_train)
-internal/sys/ml_sidecar        routes.py → Backend.forward              runs the jobs on a cloud GPU
+go/internal/sys/ml_sidecar        routes.py → Backend.forward              runs the jobs on a cloud GPU
 ```
 
 It exists for work that is easier to do in Python (libraries that have no good Go equivalent), and for keeping everything cloud-specific out of the Go server. The ML sidecar answers `GET /health` itself and forwards every other route, unchanged, to its **backend**. The backend that exists today, `modal`, runs Gemma-4 fine-tuning and inference with its own web API; see [Remote training](#remote-training). The Go server starts training jobs through the ML sidecar (the endpoint `POST /v1/gb/training/jobs`, or the **training** view of the admin UI), records each one and follows its progress over SSE; this is documented in the [Training](/training/overview) section.
@@ -26,7 +26,7 @@ It exists for work that is easier to do in Python (libraries that have no good G
 
 ### Backends
 
-The routes in `ml_sidecar/routes.py` are the only API the Go server knows (`internal/sys/ml_sidecar/`). Each one is forwarded as it is to the configured `Backend` (`ml_sidecar/backends/`): method, query string, body and content type go out; the status, content type and body come back as the backend sent them, and an SSE stream such as `job_events` is passed through as it arrives, with no read timeout. A `4xx` or `5xx` from the backend reaches the Go server unchanged. If the backend cannot be reached at all, the ML sidecar answers `502 {"error": ...}`.
+The routes in `ml_sidecar/routes.py` are the only API the Go server knows (`go/internal/sys/ml_sidecar/`). Each one is forwarded as it is to the configured `Backend` (`ml_sidecar/backends/`): method, query string, body and content type go out; the status, content type and body come back as the backend sent them, and an SSE stream such as `job_events` is passed through as it arrives, with no read timeout. A `4xx` or `5xx` from the backend reaches the Go server unchanged. If the backend cannot be reached at all, the ML sidecar answers `502 {"error": ...}`.
 
 The only backend today is `modal` (`backends/modal_backend.py`): it forwards to the web API (`serve_api`) of the Modal app in `ml_sidecar/ai_train/app.py`. Deploy that app from the admin UI (the ML sidecar runs the deploy itself and streams its log; see [Modal app lifecycle](/training/modal)) or with `cd ml_sidecar/ai_train && modal deploy app.py`; the ML sidecar finds its web URL through the Modal SDK, once, on the first request (the app must be deployed, and the app name must be `ML_SIDECAR_APP_NAME`). With `modal serve` (dev) there is no deployed app, so set `ML_SIDECAR_MODAL_WEB_URL` to the URL it prints. A URL that cannot be found is a `502` that says so.
 
@@ -95,7 +95,7 @@ The same Modal app also runs the [research agent](/guides/deep-research-agent) w
 | `POST /research/job_start` | body `{"topic", "max_steps"?, "model"?, "dataset"?, "agent"?, "agent_bundle"?, "max_cost_usd"?}` → `{"job_id", "provider_job_id", "status": "started"}`. `agent` is the name of the [agent definition](/guides/agent-defs) and `agent_bundle` the definitions as a JSON object (what the server sends, see [Modal](/guides/agent-defs#in-modal); at most 1 MiB), `max_cost_usd` a cap on the research (0: none). `400` for a bad body (topic required, `max_steps` 1 to 40, `agent` a name without spaces of at most 40 characters, `agent_bundle` not an object or too big, `max_cost_usd` negative). `503` if the app was deployed without the agent binary. |
 | `GET /research/job_events?job_id=[&from=N]` | SSE stream of the job's events, with the same ids, reconnection (`from`), keepalives, time limit and watchdog as `/training/job_events` |
 | `POST /research/job_cancel` | body `{"job_id"}`: sets the job's stop flag (`200`; `404` unknown job, `409` already over) |
-| `GET /research/job_export?job_id=` | the file the agent handed back when its job ended (`application/zip`, an archive of `internal/db/dbexport`), streamed. `404` if the job has none, `400` for a bad id. Its size and SHA-256 are in the `export` field of the job's final event. |
+| `GET /research/job_export?job_id=` | the file the agent handed back when its job ended (`application/zip`, an archive of `go/internal/db/dbexport`), streamed. `404` if the job has none, `400` for a bad id. Its size and SHA-256 are in the `export` field of the job's final event. |
 
 - **The function.** `run_agent` (`app.py`) runs in a CPU container (`AGENT_IMAGE`: Debian slim with the binary at `/opt/gligabao_agent`, added with `ImageSpec.local_files`, so a new binary does not rebuild anything else) with the secret `ML_SIDECAR_AGENT_SECRET` and the timeout `ML_SIDECAR_AGENT_TIMEOUT_S`. It calls `ai_train_core/agent_run.py`: it runs the binary with `--json --events --max-steps N [--model M] [--dataset D] --timeout T --db <temporary directory> -` and the topic on stdin, so the whole tree of agents and their database live in that container and are gone with it. There are no volumes.
 - **The events** go to the job's event log (`event_log.py`: a Modal Dict, 7 days), which the web API streams. The binary's `--events` lines become `state` events (`agent`, `state_seq`, `state`, `step`, `detail`, `error`) and `usage` events (the tokens, cost, steps and sub-agents of the whole tree); other stderr lines become `log` events (the first 200); `status` events say `running`, then end it: `completed` (the `report` and the final `usage`), `failed` (`error`: the exit code and the end of stderr) or `cancelled`. The events are written from a thread of their own, so a slow Dict never blocks the binary, and the final status is written after every event before it. The full protocol is in the docstring of `agent_run.py`.
@@ -103,11 +103,11 @@ The same Modal app also runs the [research agent](/guides/deep-research-agent) w
 - **Stopping.** The stop flag of the job is looked at every 2 seconds (before the binary starts, too); then the binary gets `SIGTERM` (it ends the research as stopped) and `SIGKILL` 20 seconds later; the job ends `cancelled`.
 - **Without the binary.** `run_agent` is always defined (a Modal app must define the same functions in every container) but the web API only spawns it when its image says the binary was there at deploy time (`ML_SIDECAR_AGENT_DEPLOYED`, set in the image of the web function): else `/research/job_start` answers `503` and tells how to fix it. Deploy again after building the binary.
 - **Where the binary comes from.** `./run_build.sh` builds `build/gligabao_agent_linux_amd64`; the `Dockerfile` builds it in a Go stage and copies it next to `ml_sidecar/ai_train/`, so a deploy from the server's container needs nothing else. Try it by hand: `cd ml_sidecar/ai_train && modal run app.py --action agent --prompt "topic"`.
-- **Go side.** `internal/sys/ml_sidecar/research_jobs.go` (`StartResearchJob`, `CancelResearchJob`, `StreamResearchJobEvents`, `DownloadResearchExport`); the server's adapter is `internal/sys/server/research_remote.go`, and `internal/agent_research/remote.go` follows the events, records them in the run and imports the export (`internal/db/dbimport`).
+- **Go side.** `go/internal/sys/ml_sidecar/research_jobs.go` (`StartResearchJob`, `CancelResearchJob`, `StreamResearchJobEvents`, `DownloadResearchExport`); the server's adapter is `go/internal/sys/server/research_remote.go`, and `go/internal/agent_research/remote.go` follows the events, records them in the run and imports the export (`go/internal/db/dbimport`).
 
 ### The server starts it
 
-The ML sidecar's address is `ml_sidecar_url` / `ML_SIDECAR_URL` (default `http://127.0.0.1:8787`). With `training = true`, before it connects, the server checks the address: if an ML sidecar already answers `GET /health` there, nothing is started; if nothing answers and the address is local (`127.0.0.1`, `localhost`, `::1`), the server starts `main_ml_sidecar.py` as a child process (`internal/sys/ml_sidecar/launcher.go`, `ml_sidecar.Launch`), tells it to listen on that host and port (`ML_SIDECAR_HOST`, `ML_SIDECAR_PORT`), waits up to 60 seconds for the health check, and stops it (interrupt, then kill after 5 seconds) when the server stops. The child inherits the server's environment, so `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET` reach it. An address that is not on this machine is never started (the log says so). It never stops the server from starting: if the launch fails, the warning says why and the training preflight then reports the ML sidecar as unreachable.
+The ML sidecar's address is `ml_sidecar_url` / `ML_SIDECAR_URL` (default `http://127.0.0.1:8787`). With `training = true`, before it connects, the server checks the address: if an ML sidecar already answers `GET /health` there, nothing is started; if nothing answers and the address is local (`127.0.0.1`, `localhost`, `::1`), the server starts `main_ml_sidecar.py` as a child process (`go/internal/sys/ml_sidecar/launcher.go`, `ml_sidecar.Launch`), tells it to listen on that host and port (`ML_SIDECAR_HOST`, `ML_SIDECAR_PORT`), waits up to 60 seconds for the health check, and stops it (interrupt, then kill after 5 seconds) when the server stops. The child inherits the server's environment, so `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET` reach it. An address that is not on this machine is never started (the log says so). It never stops the server from starting: if the launch fails, the warning says why and the training preflight then reports the ML sidecar as unreachable.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -137,7 +137,7 @@ The port is published on `127.0.0.1` only; the server's data lives in the `gliga
 
 ## The Go client
 
-`internal/sys/ml_sidecar` is the only package in the Go code that knows the ML sidecar's HTTP API, and the ML sidecar is the only thing the Go server calls for this work: there is no Modal client, token or URL anywhere in Go. In it `ml_sidecar.go` has the client and `Health`, `training_jobs.go` and `training_events.go` the training calls.
+`go/internal/sys/ml_sidecar` is the only package in the Go code that knows the ML sidecar's HTTP API, and the ML sidecar is the only thing the Go server calls for this work: there is no Modal client, token or URL anywhere in Go. In it `ml_sidecar.go` has the client and `Health`, `training_jobs.go` and `training_events.go` the training calls.
 
 ```go
 c := ml_sidecar.New("")                       // "" is ml_sidecar.DefaultBaseURL, http://127.0.0.1:8787
@@ -155,7 +155,7 @@ On startup the Go server calls the ML sidecar's `GET /health` once (5 second tim
 
 `GET /v1/gb/admin/api/ml_sidecar/status` answers `{"ml_sidecar_up": bool, "ml_sidecar_active": bool}`: `ml_sidecar_up` is a live health check made by the server, `ml_sidecar_active` is the decision taken on startup. The admin UI shows `ml_sidecar_up` as a badge in the top bar (`ML sidecar: up` / `ML sidecar: down`, refreshed every 15 seconds; `ML sidecar: up (restart server)` when it is up but was down at startup), and its training view uses `ml_sidecar_active` to show a "ML sidecar not active" notice and disable `Run`.
 
-The tests (`internal/sys/ml_sidecar/t_ml_sidecar_test.go`) run the client against an `httptest` server, so they need neither Python nor Docker.
+The tests (`go/internal/sys/ml_sidecar/t_ml_sidecar_test.go`) run the client against an `httptest` server, so they need neither Python nor Docker.
 
 ## Adding an endpoint
 
@@ -163,7 +163,7 @@ An endpoint has three parts: the Go client, the ML sidecar route and the backend
 
 1. Add the path to `ROUTES` in `ml_sidecar/routes.py`. It is then forwarded to the backend as it is; the ML sidecar does no work of its own for it.
 2. Implement it in the backend: for `modal`, a route of the web API in `ml_sidecar/ai_train/api/` (see the [ML sidecar training API](/training/ml-sidecar-api)). Another backend must serve the same path.
-3. Add a method to `Client` in `internal/sys/ml_sidecar` (a new file per topic, like `training_jobs.go`), with typed request and response structs. Keep all calls to the ML sidecar in that package, and never call a backend from Go.
-4. If the Go server should start it, add an admin handler in `internal/api/admin` that takes the client through a small interface, as `StartTrainingJobOf` does.
+3. Add a method to `Client` in `go/internal/sys/ml_sidecar` (a new file per topic, like `training_jobs.go`), with typed request and response structs. Keep all calls to the ML sidecar in that package, and never call a backend from Go.
+4. If the Go server should start it, add an admin handler in `go/internal/api/admin` that takes the client through a small interface, as `StartTrainingJobOf` does.
 5. A route that is answered by the ML sidecar itself, like `/health`, is added in `ml_sidecar/main_ml_sidecar.py` instead (and any new package to `ml_sidecar/requirements_ml_sidecar.txt`). If the Dockerfile must copy new files, update the `Dockerfile`.
 6. Document the endpoint in the tables above.

@@ -570,7 +570,7 @@ sargo gcnii link cluster.json --load frozen.w --type person --neighbors 1,4 --to
     </ul>
     To compare the approaches: <code>train</code> a classifier, <code>eval-link</code> it (the <code>cosine</code> numbers), <code>train-link --init</code> it (frozen head) and <code>train-link --encoder train [--class-weight 1]</code> (from scratch), then <code>eval-link</code> each.</li>
   <li><b>Weights file:</b> <code>GCNL</code> for a model with a link head, <code>GCN*</code> otherwise (<a href="#weights">section 9</a>).</li>
-  <li><b>Go client:</b> <code>sargo.Client.GCNIILink</code>, <code>GCNIILinkEval</code> and the <code>Task</code>/<code>Holdout</code>/<code>Encoder</code>/<code>ClassWeight</code>/<code>Init</code> fields of <code>GCNIITrainRequest</code> (<code>internal/sargo/gcnii.go</code>) check the input before sending. The handlers are <code>model.Link</code> and <code>model.LinkEval</code> (<code>internal/api/model</code>); the training goes through <code>internal/training/gcnii</code> like the classification.</li>
+  <li><b>Go client:</b> <code>sargo.Client.GCNIILink</code>, <code>GCNIILinkEval</code> and the <code>Task</code>/<code>Holdout</code>/<code>Encoder</code>/<code>ClassWeight</code>/<code>Init</code> fields of <code>GCNIITrainRequest</code> (<code>go/internal/sargo/gcnii.go</code>) check the input before sending. The handlers are <code>model.Link</code> and <code>model.LinkEval</code> (<code>go/internal/api/model</code>); the training goes through <code>go/internal/training/gcnii</code> like the classification.</li>
 </ul>
 
 <h2 id="where">14. Where things are</h2>
@@ -583,7 +583,7 @@ sargo gcnii link cluster.json --load frozen.w --type person --neighbors 1,4 --to
 <tr><td>the file format</td><td><code>weights.rs</code> (<code>GCN*</code> / <code>GCNL</code>)</td></tr>
 <tr><td>per-user jobs, the settings of a body</td><td><code>users.rs</code> (<code>start_link</code>, <code>link_options_from_value</code>, <code>run_link_training</code>)</td></tr>
 <tr><td>HTTP of sargo, CLI</td><td><code>router.rs</code> (<code>/v1/gcnii/link</code>, <code>/link/eval</code>, <code>/train</code> with <code>task</code>), <code>cli.rs</code> (<code>link</code>, <code>train-link</code>, <code>eval-link</code>)</td></tr>
-<tr><td>Go: client, handlers, jobs</td><td><code>internal/sargo/gcnii.go</code>, <code>internal/api/model</code>, <code>internal/training/gcnii</code>, <code>internal/modeltrain</code></td></tr>
+<tr><td>Go: client, handlers, jobs</td><td><code>go/internal/sargo/gcnii.go</code>, <code>go/internal/api/model</code>, <code>go/internal/training/gcnii</code>, <code>go/internal/modeltrain</code></td></tr>
 </table>
 <p>All Rust files are under <code>rust/sargo/src/gcnii/</code>. Related: <a href="/guides/gcnii">GCNII* guide</a> (model, training, per-user storage), <a href="/guides/gcnii-cluster">GCNII* on a cluster</a>.</p>
 </main>

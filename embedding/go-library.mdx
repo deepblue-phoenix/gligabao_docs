@@ -3,7 +3,7 @@ title: "Embedding in Go programs"
 description: "Use gligabao as a Go library through the root package."
 ---
 
-gligabao is also a Go library. All server code is under `internal/` (not importable); the public API is the root package `github.com/deepblue-phoenix/gligabao`, which the CLI (`cmd/gligabao`, `internal/cli`) itself uses, so embedded and standalone behave the same.
+gligabao is also a Go library. All server code is under `go/internal/` (not importable); the public API is the root package `github.com/deepblue-phoenix/gligabao`, which the CLI (`go/cmd/gligabao`, `go/internal/cli`) itself uses, so embedded and standalone behave the same.
 
 ```go
 import "github.com/deepblue-phoenix/gligabao"

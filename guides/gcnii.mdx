@@ -13,7 +13,7 @@ All of them act as the user of the request.
 
 | Route | Body | Answer |
 | --- | --- | --- |
-| `POST /v1/gb/training/jobs` with `"model_type": "gcnii"` | `{"model_type": "gcnii", "graphs": [{"n", "edges", "nodes"?, "class"}, ...], "validation"?, "epochs"?, "lr"?, "batch"?, "hidden"?, "depth"?, "seed"?}`, or on a dataset `{"model_type": "gcnii", "dataset"?, "classes"?, "class_pick"?, "top_classes"?, "other_class"?, "min_edges"?, "min_graphs_per_class"?, "validation_fraction"?, "split_seed"?, "epochs"?, ...}` | `201` the run (`gb_training_job_runs`, `model_type` `gcnii`): the same endpoint, record, events and feed as the LoRA jobs; the training runs in the background |
+| `POST /v1/gb/training/jobs` with `"model_type": "gcnii"` | `{"model_type": "gcnii", "graphs": [{"n", "edges", "nodes"?, "class"}, ...], "validation"?, "epochs"?, "lr"?, "batch"?, "hidden"?, "depth"?, "attention"?, "seed"?}`, or on a dataset `{"model_type": "gcnii", "dataset"?, "classes"?, "class_pick"?, "top_classes"?, "other_class"?, "min_edges"?, "min_graphs_per_class"?, "validation_fraction"?, "split_seed"?, "epochs"?, ...}` | `201` the run (`gb_training_job_runs`, `model_type` `gcnii`): the same endpoint, record, events and feed as the LoRA jobs; the training runs in the background |
 | `GET /v1/gb/training/jobs?model_type=gcnii` | | `{"jobs": [...]}`: the runs of the user, the same on every instance; `status` is `running`, `completed`, `failed` (`error`) or `cancelled`; `last_step` is the last finished epoch and `last_loss` its loss, `final_loss` the loss on the training graphs. The events are on `GET /v1/gb/training/events` (`provider_type` `sargo`) |
 | `POST /v1/gb/training/jobs/{id}/stop` | | `202`: sargo stops the training at its next batch (`cancelled`, the previous model of the user is kept); `409` if it is over, or runs on another instance |
 | `POST /v1/gb/training/gcnii/infer` | `{"graph": {"n", "edges", "nodes"?}, "classes"?}` | `{"class", "index", "logits", "probabilities", "nodes", "edges"}` |
@@ -66,10 +66,13 @@ Sargo trains and serves the model of a user from a local directory (`sargo_gcnii
 
 ## Where things are
 
-- `internal/modeltrain`: the dataset-to-sets pipeline above (`Build`, `DefaultHook`, `PickClass`, `Split`, `ToGCNIIGraph`) and its history (`history.go`); the backend that uses it is `internal/training/gcnii`.
+- `go/internal/modeltrain`: the dataset-to-sets pipeline above (`Build`, `DefaultHook`, `PickClass`, `Split`, `ToGCNIIGraph`) and its history (`history.go`); the backend that uses it is `go/internal/training/gcnii`.
 
 - `rust/sargo/src/gcnii/users.rs`: the models of the users and their background trainings; `router.rs`: the `/v1/gcnii/...` endpoints.
-- `internal/sargo/gcnii.go`: the HTTP client methods (`GCNIITrain`, `GCNIITrainStatus`, `GCNIICancel`, `GCNIIInfer`, `GCNIIEmbed`) and types.
-- `internal/training/gcnii`: the **training backend** of GCNII* (`training.Backend`): the same pipeline, handlers (`internal/api/training`, `POST /v1/gb/training/jobs`), run rows, events and feed as the LoRA jobs, with sargo instead of the ML sidecar (it polls sargo's status and turns it into events). `internal/api/model`: the handlers of `/infer` and `/embed`; mounted by `api.WithGCNII` (`server.Options.GCNII`, set in `gligabao.go` from the sargo client).
+- `go/internal/sargo/gcnii.go`: the HTTP client methods (`GCNIITrain`, `GCNIITrainStatus`, `GCNIICancel`, `GCNIIInfer`, `GCNIIEmbed`) and types.
+- `go/internal/training/gcnii`: the **training backend** of GCNII* (`training.Backend`): the same pipeline, handlers (`go/internal/api/training`, `POST /v1/gb/training/jobs`), run rows, events and feed as the LoRA jobs, with sargo instead of the ML sidecar (it polls sargo's status and turns it into events). `go/internal/api/model`: the handlers of `/infer` and `/embed`; mounted by `api.WithGCNII` (`server.Options.GCNII`, set in `gligabao.go` from the sargo client).
 - The models are saved in `sargo_gcnii_dir` (config; default a `gcnii_models` directory in the working directory), one subdirectory per user: sargo's working copy.
-- `internal/modeltrain/weights.go`: the weights store (`Weights`: `Save`, `Restore`, `NewModel`); `internal/training/gcnii` (`lease.go`: claim, beat, model record, reap, sync); `internal/training/db/db_model_train_job.go`: the table `gb_model_train_jobs`; the row is `internal/training/db/model.TrainedModel`.
+- `go/internal/modeltrain/weights.go`: the weights store (`Weights`: `Save`, `Restore`, `NewModel`); `go/internal/training/gcnii` (`lease.go`: claim, beat, model record, reap, sync); `go/internal/training/db/db_model_train_job.go`: the table `gb_model_train_jobs`; the row is `go/internal/training/db/model.TrainedModel`.
+
+For the attention variant of the model (GATII*, `"attention": true` in the body of a training job, `--attention` in sargo) see [GATII*](/algos/gatii).
+The maths of both runs in the `gcnii-core` crate, which needs no OS and no allocator: see [gcnii-core](/algos/gcnii-core).
