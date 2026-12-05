@@ -10,10 +10,13 @@ Technical guides to the algorithms inside gligabao. Each guide is one page that 
     Score the links of a new node to a cluster with the per-user GCNII* model: the cosine method, the trained link head, training, testing and the weights file.
   </Card>
   <Card title="GATII*" icon="diagram-project" href="/algos/gatii">
-    GCNII* with learned graph attention instead of the fixed propagation matrix: the maths, how to train it (`attention`) and its weights file.
+    GCNII* with learned graph attention instead of the fixed propagation matrix: the maths, how to train it (`model` `gatii`) and its weights file.
   </Card>
-  <Card title="gcnii-core" icon="microchip" href="/algos/gcnii-core">
-    The `no_std` Rust crate with all the maths of GCNII* and GATII*, usable from Rust and C without an OS or an allocator; see also the [embedding guide](/algos/gcnii-core-embedding).
+  <Card title="GraphGPS" icon="diagram-project" href="/algos/graphgps">
+    The third graph model: RWSE positional encodings, a local GCNII* layer and global self-attention per layer; how to train it (`model` `graphgps`), its weights file and limits.
+  </Card>
+  <Card title="graph-core" icon="microchip" href="/algos/gcnii-core">
+    The `no_std` Rust crate with all the maths of GCNII*, GATII* and GraphGPS, usable from Rust and C without an OS or an allocator; see also the [embedding guide](/algos/gcnii-core-embedding).
   </Card>
 </CardGroup>
 

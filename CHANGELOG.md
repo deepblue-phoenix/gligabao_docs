@@ -4,6 +4,18 @@ All notable changes to the gligabao documentation site are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this site is versioned on its own with
 [Semantic Versioning](https://semver.org/) (separately from `../gligabao`).
 
+## [0.70.0] - 2026-12-05
+
+Documents gligabao 0.262.0 to 0.264.0 (GraphGPS, the `graph-core` crate, `gligabao-sargo`).
+
+### Added
+- New pages: **GraphGPS** (`algos/graphgps`), **GATII\* limits** (`algos/gatii-limits`, with the difference between the attention parameters and the attention coefficients) and **sargo in Python** (`guides/sargo-python`, the `gligabao-sargo` package: the graph models in the Python process, no server).
+- PyPI page: the third package, `gligabao-sargo`, and `--build_sargo_py`.
+
+### Changed
+- The `gcnii-core` crate is now `graph-core` and holds three independent models (GCNII\*, GATII\*, GraphGPS); the **graph-core** and **Embedding graph-core** pages describe the new layout, the per-model `Dims` and C functions.
+- GATII\* page: the `model` option (`gcnii`, `gatii`, `graphgps`) next to `attention`. Per-user models page links to GraphGPS and sargo in Python.
+
 ## [0.69.0] - 2026-12-04
 
 Documents gligabao 0.260.0 to 0.261.1 (GATII*, gcnii-core, Go code moved to `go/`).

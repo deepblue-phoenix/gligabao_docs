@@ -27,11 +27,11 @@
           },
           {
             "group": "Guides",
-            "pages": ["guides/chunking", "guides/images", "guides/timeseries", "guides/web-search", "guides/web-providers", "guides/geo", "guides/mcp", "guides/cli", "guides/research", "guides/states", "guides/agent-defs", "guides/deep-research-agent", "guides/deep-research-loop", "guides/deep-research-loop-stage-1", "guides/deep-research-loop-stage-2", "guides/deep-research-loop-influences", "guides/monty-code-execution", "guides/subagents", "guides/agent-scheduler", "guides/worker", "guides/vectors", "guides/s3-vectors", "guides/gcnii", "guides/gcnii-cluster"]
+            "pages": ["guides/chunking", "guides/images", "guides/timeseries", "guides/web-search", "guides/web-providers", "guides/geo", "guides/mcp", "guides/cli", "guides/research", "guides/states", "guides/agent-defs", "guides/deep-research-agent", "guides/deep-research-loop", "guides/deep-research-loop-stage-1", "guides/deep-research-loop-stage-2", "guides/deep-research-loop-influences", "guides/monty-code-execution", "guides/subagents", "guides/agent-scheduler", "guides/worker", "guides/vectors", "guides/s3-vectors", "guides/gcnii", "guides/gcnii-cluster", "guides/sargo-python"]
           },
           {
             "group": "Algorithms",
-            "pages": ["algos/overview", "algos/gcnii-link", "algos/gatii", "algos/gcnii-core", "algos/gcnii-core-embedding"]
+            "pages": ["algos/overview", "algos/gcnii-link", "algos/gatii", "algos/gatii-limits", "algos/graphgps", "algos/gcnii-core", "algos/gcnii-core-embedding"]
           },
           {
             "group": "Evals",
