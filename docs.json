@@ -31,7 +31,7 @@
           },
           {
             "group": "Algorithms",
-            "pages": ["algos/overview", "algos/gcnii-link", "algos/gatii", "algos/gatii-limits", "algos/graphgps", "algos/gcnii-core", "algos/gcnii-core-embedding"]
+            "pages": ["algos/overview", "algos/gcnii-link", "algos/gatii", "algos/gatii-limits", "algos/graphgps", "algos/node-input", "algos/gcnii-core", "algos/gcnii-core-embedding"]
           },
           {
             "group": "Evals",

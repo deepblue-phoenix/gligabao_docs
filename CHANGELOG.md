@@ -4,6 +4,14 @@ All notable changes to the gligabao documentation site are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this site is versioned on its own with
 [Semantic Versioning](https://semver.org/) (separately from `../gligabao`).
 
+## [0.71.0] - 2026-12-06
+
+Documents gligabao 0.265.0 and 0.266.0 (debugging functions of `gligabao-sargo`).
+
+### Added
+- New page **Node input** (`algos/node-input`): the graph document, the input matrix X and the type vocabulary shared by the three graph models.
+- **sargo in Python**: a section on `node_features` and `random_walk`, which return the model input (type vocabulary, X) and the random walk encoding (A, P, return probabilities, RWSE) for debugging.
+
 ## [0.70.0] - 2026-12-05
 
 Documents gligabao 0.262.0 to 0.264.0 (GraphGPS, the `graph-core` crate, `gligabao-sargo`).
