@@ -4,6 +4,17 @@ All notable changes to the gligabao documentation site are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this site is versioned on its own with
 [Semantic Versioning](https://semver.org/) (separately from `../gligabao`).
 
+## [0.72.0] - 2026-12-07
+
+Documents gligabao 0.267.0, 0.268.0 and 0.268.1 (enrichment task, graph model outputs).
+
+### Added
+- New pages **Enrichment** (`algos/gcnii-enrich`: train on graphs grounded to an ontology and ground graphs that never were) and **Outputs of the graph models** (`algos/graph-outputs`), with cards on the Algorithms overview.
+- **sargo in Python**: `Graph(base=)`, `train_enrich`, `enrich` and `enrich_eval`.
+
+### Changed
+- **graph-core** lists `common/enrich.rs`; the link prediction and per-user model pages point to the new pages.
+
 ## [0.71.0] - 2026-12-06
 
 Documents gligabao 0.265.0 and 0.266.0 (debugging functions of `gligabao-sargo`).
