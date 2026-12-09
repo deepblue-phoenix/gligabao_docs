@@ -1,0 +1,65 @@
+---
+title: "gfs: append-only graph storage"
+description: "gfs v1, a minimal append-only journal format for nodes, edges, attributes and embeddings, readable by byte range: format, journal semantics, limitations."
+---
+
+The `gfs-core` (`no_std`, no allocator, no dependencies) and `gfs` (std) crates in `rust/sargo` implement a minimal append-only journal format for graphs. Binary layout diagrams: [report.svg](https://github.com/deepblue-phoenix/gligabao/blob/main/docs/gfs/report.svg).
+
+## Format
+
+Little endian. A file is a sequence of **commits**; nothing is ever rewritten or left unused.
+
+```
+commit = [block]*  [dir entry, 32 B]*  footer(16 B)
+```
+
+- Block header (24 B): `"GFSB"`, kind u8, version u8, 2 reserved, `first` u32 (index of its first record within the kind), `count` u32, `stride` u32, 4 reserved. Payload = `count * stride` bytes.
+- Dir entry (32 B): block offset u64 + copy of the block header. A commit lists only its own blocks.
+- Footer (16 B): `"GFST"`, entry_count u32, prev_end u64 (end offset of the previous commit, 0 for the first). The entries sit right before the footer.
+
+### Kinds
+
+| kind | name | stride | record |
+|---|---|---|---|
+| 1 | Nodes | 4 | label u32 (node id = record index) |
+| 2 | Edges | 12 | src, dst, label (u32 each) |
+| 3 | Attrs | 16 | node u32, key u32, value u64 (raw bits) |
+| 4 | Embeddings | dim*4 | f32 vector; record index = node id |
+| 5 | Del | 8 | tombstone: kind u32, record index u32 |
+| 6 | SetLabel | 8 | node u32, new label u32 |
+
+### Journal semantics (newest wins)
+
+- **Delete**: append a `Del` record. Readers return `Deleted` for that record. Deleting a node does not delete its edges/attrs.
+- **Update node label**: append a `SetLabel` record; the latest one wins.
+- **Update embedding**: append an `Embeddings` block with `first` <= an existing id; the newest block covering an id wins.
+- **Update edge/attr**: delete + add a new one (attribute rows: the caller picks the latest row for a `(node,key)`).
+- Record indexes are stable forever; they are never reused.
+
+### Reading by byte range
+
+`GET bytes=-16` gives the last footer; its entries are the range just before it; `prev_end` gives the previous footer, and so on (1 request for the footer, 1 for its entries, per commit visited). Then one range per record. Lookups walk newest to oldest and stop at the first hit.
+
+### Managing the journal
+
+- No directory rewrite and no dead bytes: the footer of every commit is live (it links the chain), and each commit adds exactly its blocks + 32 B per block + 16 B.
+- Many small commits make lookups walk many footers. `gfs::compact(image)` rewrites a journal into one commit with one block per kind, folding in label/embedding updates and merging tombstones. Do it when the chain gets long; the result replaces the object.
+
+## Limitations (by design: absolute minimum)
+
+- **Journal, not in-place.** Deletes and updates are appended records; space is only reclaimed by `gfs::compact`, which rewrites the whole image (offline, not itself append-only).
+- **Compaction keeps ids.** Record indexes are stable (edges point at node ids), so compaction does not renumber: tombstoned records keep their slot and their bytes, and stay tombstoned. There is no way to physically drop a node.
+- **Cost grows with the chain.** Every lookup walks commits newest to oldest (2 reads per commit + 1 per entry), and `is_deleted`, `label_override`, `len` scan Del/SetLabel blocks or the whole directory. Every read of a node/edge/attr/embedding checks tombstones by scanning all `Del` records (no index). Batch commits and compact.
+- **Deleting a node does not cascade** to its edges, attributes or embedding. Edge endpoints are not validated.
+- **Updates exist only for node labels and embeddings.** Edges and attributes are updated by delete + add; the "latest row for (node,key)" rule is the caller's.
+- **Commit is required.** Blocks without a following `commit` are invisible and make the file unopenable (the tail must be a valid footer; no recovery scan).
+- **Local use needs the whole image in memory.** A consumer without remote access must receive the image into a buffer and read it as a slice. Transfer (chunking, ordering, loss, integrity) is outside gfs-core; since there are no checksums, the transport must guarantee a complete, intact image. With no allocator the buffer size is fixed by the caller.
+- **S3**: objects are immutable, so "append" means writing a new object (old bytes + tail) or multipart/copy tricks; reading by byte range works as is. No locking, a single writer is assumed.
+- **No checksums**, no compression, no encryption. Corrupt data is not detected.
+- **32 bit ids and counts**: at most 2^32 nodes, edges, attributes. Offsets are u64.
+- **Fixed-size records only** (stride <= 256 B for scanned kinds). No strings or blobs: labels and attribute keys are u32 ids, attribute values are raw u64 bits (int, f64, or an id into an external dictionary the caller keeps). The dictionary is not stored in the file.
+- **Nodes carry one label**; edges are directed, with one label, and may be duplicated.
+- **No adjacency index.** "Edges of node X" and "attributes of node X" need a scan of the Edges/Attrs blocks.
+- **Embeddings** are one vector per node id with no gaps when first written; dims may differ between blocks, not within one; f32 only, no quantization, no nearest neighbour index. Overriding a node with a different dim is allowed but the reader must know the dim.
+- **Endianness**: little endian; `f32s_from_le` is portable, no zero-copy cast offered.
+- **Single format version**; readers reject other versions.

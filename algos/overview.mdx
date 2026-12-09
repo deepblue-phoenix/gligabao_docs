@@ -9,23 +9,32 @@ Technical guides to the algorithms inside gligabao. Each guide is one page that 
   <Card title="GCNII* link prediction" icon="diagram-project" href="/algos/gcnii-link">
     Score the links of a new node to a cluster with the per-user GCNII* model: the cosine method, the trained link head, training, testing and the weights file.
   </Card>
-  <Card title="GATII*" icon="diagram-project" href="/algos/gatii">
-    GCNII* with learned graph attention instead of the fixed propagation matrix: the maths, how to train it (`model` `gatii`) and its weights file.
-  </Card>
   <Card title="GraphGPS" icon="diagram-project" href="/algos/graphgps">
-    The third graph model: RWSE positional encodings, a local GCNII* layer and global self-attention per layer; how to train it (`model` `graphgps`), its weights file and limits.
+    The second graph model: RWSE positional encodings, a local GCNII* layer and global self-attention per layer; how to train it (`model` `graphgps`), its weights file and limits.
   </Card>
   <Card title="Node input" icon="table" href="/algos/node-input">
-    How a node's name, type and attributes reach the three models: the graph document, the matrix X and the type vocabulary.
+    How a node's name, type and attributes reach the two models: the graph document, the matrix X and the type vocabulary.
   </Card>
   <Card title="Outputs of the graph models" icon="list" href="/algos/graph-outputs">
-    What GCNII*, GATII* and GraphGPS can output: classification, embeddings and link prediction, and how they are trained and tested.
+    What GCNII* and GraphGPS can output: classification, embeddings and link prediction, and how they are trained and tested.
   </Card>
   <Card title="Enrichment" icon="link" href="/algos/gcnii-enrich">
     Train on graphs grounded to an ontology and ground graphs that never were: the `base` field, the examples, `train-link`, `eval-enrich` and `enrich`.
   </Card>
   <Card title="graph-core" icon="microchip" href="/algos/gcnii-core">
-    The `no_std` Rust crate with all the maths of GCNII*, GATII* and GraphGPS, usable from Rust and C without an OS or an allocator; see also the [embedding guide](/algos/gcnii-core-embedding).
+    The `no_std` Rust crate with all the maths of GCNII* and GraphGPS, usable from Rust and C without an OS or an allocator; see also the [embedding guide](/algos/gcnii-core-embedding).
+  </Card>
+  <Card title="Heads" icon="diagram-project" href="/algos/gcnii-heads">
+    `ClsHead` and `LinkHead`: the classification and link heads shared by both graph models.
+  </Card>
+  <Card title="Metrics" icon="chart-line" href="/algos/metrics">
+    Opt-in counters, estimated FLOPs, time and gradient statistics of the graph models, and [how to measure a training](/algos/metrics-training).
+  </Card>
+  <Card title="gfs" icon="database" href="/algos/gfs">
+    A minimal append-only journal format for nodes, edges, attributes and embeddings, readable by byte range: format and limitations.
+  </Card>
+  <Card title="Qwen3-Embedding in sargo" icon="microchip" href="/algos/qwen3-embedding">
+    A Rust, CPU-only `Q8_0` inference engine for Qwen3-Embedding-0.6B (in progress): crates, phases and file formats.
   </Card>
 </CardGroup>
 

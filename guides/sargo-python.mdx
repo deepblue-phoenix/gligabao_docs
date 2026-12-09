@@ -1,9 +1,9 @@
 ---
 title: "sargo in Python"
-description: "gligabao-sargo: the sargo graph models (GCNII*, GATII*, GraphGPS) called in the Python process with PyO3 and numpy, no server."
+description: "gligabao-sargo: the sargo graph models (GCNII*, GraphGPS) called in the Python process with PyO3 and numpy, no server."
 ---
 
-`gligabao-sargo` (`pip install gligabao-sargo`, import `gligabao_sargo`) loads the graph models of [sargo](https://github.com/deepblue-phoenix/gligabao/blob/main/rust/sargo/README.md) into the Python interpreter as a Rust extension module (PyO3). There is no server, no HTTP and no JSON: a graph is built once from Python lists or numpy arrays, a call runs the Rust code directly, and the results are Python objects and numpy arrays. It has only the graph models: **GCNII\***, **GATII\*** and **GraphGPS** (see [GCNII*](/guides/gcnii), [GATII*](/algos/gatii), [GraphGPS](/algos/graphgps)); the LLM provider router of sargo is not in it.
+`gligabao-sargo` (`pip install gligabao-sargo`, import `gligabao_sargo`) loads the graph models of [sargo](https://github.com/deepblue-phoenix/gligabao/blob/main/rust/sargo/README.md) into the Python interpreter as a Rust extension module (PyO3). There is no server, no HTTP and no JSON: a graph is built once from Python lists or numpy arrays, a call runs the Rust code directly, and the results are Python objects and numpy arrays. It has only the graph models: **GCNII\*** and **GraphGPS** (see [GCNII*](/guides/gcnii), [GraphGPS](/algos/graphgps)); the LLM provider router of sargo is not in it.
 
 Where the code is:
 
@@ -56,9 +56,17 @@ The keyword arguments override the config. The models directory has the same lay
 | `train_status(user_id)` / `train_cancel(user_id)` / `wait(user_id, timeout=None)` | `TrainStatus` |
 | `has_model(user_id)`, `classes(user_id=None)` | bool, the class names |
 
-`model` is `"gcnii"` (the default), `"gatii"` or `"graphgps"`; the options have the defaults of the HTTP API (30 epochs, lr 0.01, batch 4, hidden 16, depth 16, a random seed). `labels` is one class name per graph (strings); the classes are the sorted distinct names, over the training and validation graphs together. Training runs on a Rust thread: `train` returns at once with the running `Job` unless `wait=True` (it then returns the finished job, raises `TrainingFailed` if it failed, and Ctrl-C works while it waits); poll with `train_status` (`epoch`, `epoch_loss`, `epoch_losses`) or `wait`. A finished model replaces the user's previous one, a cancelled or failed training leaves it as it was. The link training and its `encoder` / `init` rules are those of the HTTP `task: "link"` (see [GCNII*](/guides/gcnii), [GATII*](/algos/gatii), [GraphGPS](/algos/graphgps)).
+`model` is `"gcnii"` (the default) or `"graphgps"`; the options have the defaults of the HTTP API (30 epochs, lr 0.01, batch 4, hidden 16, depth 16, a random seed). `labels` is one class name per graph (strings); the classes are the sorted distinct names, over the training and validation graphs together. Training runs on a Rust thread: `train` returns at once with the running `Job` unless `wait=True` (it then returns the finished job, raises `TrainingFailed` if it failed, and Ctrl-C works while it waits); poll with `train_status` (`epoch`, `epoch_loss`, `epoch_losses`) or `wait`. A finished model replaces the user's previous one, a cancelled or failed training leaves it as it was. The link training and its `encoder` / `init` rules are those of the HTTP `task: "link"` (see [GCNII*](/guides/gcnii), [GraphGPS](/algos/graphgps)).
 
 The GIL is released while a model runs or a training starts, so threads call it in parallel (one training at a time per user).
+
+## Metrics (opt-in)
+
+`infer(..., metrics=True)` fills `Inference.metrics`; `embed(..., metrics=True)` returns `(embedding, metrics)`; `train`, `train_link` and `train_enrich` take `metrics=True` and fill `Job.metrics` (live in `train_status`). A `RunMetrics` has `model`, `counters` (calls, nodes, edges, estimated FLOPs, time), `grads` (statistics per tensor group) and `to_dict()`. Without the flag nothing is measured. See [Metrics](/algos/metrics) and [Training metrics](/algos/metrics-training).
+
+## Qwen3Embedding
+
+`Qwen3Embedding(model, tokenizer, max_tokens=512)` loads the Qwen3-Embedding-0.6B model (`Q8_0` file made by `qwen3-emb quantize`, and the tokenizer files) in process. Its one method, `embed(text, dim=None)`, returns the L2-normalized float32 numpy embedding (1024 values, or a shorter `dim`). The engine is described in [Qwen3-Embedding in sargo](/algos/qwen3-embedding) (in progress).
 
 ## Debugging the input of the models
 

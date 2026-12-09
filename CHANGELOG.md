@@ -4,6 +4,22 @@ All notable changes to the gligabao documentation site are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this site is versioned on its own with
 [Semantic Versioning](https://semver.org/) (separately from `../gligabao`).
 
+## [0.73.0] - 2026-12-10
+
+Documents gligabao 0.268.2 to 0.279.0 (graph model heads, metrics, GATII* removed, gfs, Qwen3-Embedding).
+
+### Added
+- New pages **Heads** (`algos/gcnii-heads`: `ClsHead` and `LinkHead`), **Metrics** (`algos/metrics`) and **Training metrics** (`algos/metrics-training`): the opt-in counters, estimated FLOPs, time and gradient statistics of the graph models.
+- New page **gfs** (`algos/gfs`): the append-only journal format for graphs, its semantics and limitations.
+- New page **Qwen3-Embedding in sargo** (`algos/qwen3-embedding`): the in-progress `Q8_0` inference engine, its crates, phases and file formats.
+- **sargo in Python**: the `metrics=True` option and the `Qwen3Embedding` class.
+
+### Changed
+- The graph models are now two, GCNII* and GraphGPS: the pages on the algorithms, graph-core, enrichment, node input, outputs and the Python package no longer mention GATII*, the `attention` training option or the `GAT*` weights files.
+
+### Removed
+- Pages **GATII\*** (`algos/gatii`) and **GATII\* limits** (`algos/gatii-limits`), and their navigation entries and links.
+
 ## [0.72.0] - 2026-12-07
 
 Documents gligabao 0.267.0, 0.268.0 and 0.268.1 (enrichment task, graph model outputs).

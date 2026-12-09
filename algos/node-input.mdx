@@ -3,7 +3,7 @@ title: "Node input"
 description: "How a node's name, type and attributes reach the graph models: the graph document, the matrix X, the type vocabulary."
 ---
 
-The three sargo models ([GCNII*](/guides/gcnii), [GATII*](/algos/gatii), [GraphGPS*](/algos/graphgps)) share **one input encoding**. It is not model-specific; the models only differ in what they do after it. The code is in `rust/sargo/src/gcnii/` (`graph.rs`, `features.rs`) and `rust/sargo/graph-core/src/common/` (`graph.rs`, `features.rs`, `input.rs`).
+The two sargo models ([GCNII*](/guides/gcnii), [GraphGPS*](/algos/graphgps)) share **one input encoding**. It is not model-specific; the models only differ in what they do after it. The code is in `rust/sargo/src/gcnii/` (`graph.rs`, `features.rs`) and `rust/sargo/graph-core/src/common/` (`graph.rs`, `features.rs`, `input.rs`).
 
 ## Graph document
 

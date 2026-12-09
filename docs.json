@@ -31,7 +31,7 @@
           },
           {
             "group": "Algorithms",
-            "pages": ["algos/overview", "algos/gcnii-link", "algos/gatii", "algos/gatii-limits", "algos/graphgps", "algos/node-input", "algos/graph-outputs", "algos/gcnii-enrich", "algos/gcnii-core", "algos/gcnii-core-embedding"]
+            "pages": ["algos/overview", "algos/gcnii-link", "algos/graphgps", "algos/node-input", "algos/graph-outputs", "algos/gcnii-enrich", "algos/gcnii-core", "algos/gcnii-core-embedding", "algos/gcnii-heads", "algos/metrics", "algos/metrics-training", "algos/gfs", "algos/qwen3-embedding"]
           },
           {
             "group": "Evals",
