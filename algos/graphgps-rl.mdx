@@ -1,0 +1,52 @@
+---
+title: "Training GraphGPS from AI feedback (RLAIF)"
+description: "Improve a user's GraphGPS model without labels: a judge LLM scores candidates and GRPO trains a LoRA adapter, with safety stops, the link task and the HTTP routes."
+---
+
+A trained [GraphGPS](/algos/graphgps) model of a user can be improved without labels: a judge LLM scores what the model proposes, and a policy-gradient method (GRPO) moves a small **LoRA adapter** towards what the judge likes. The base model is never changed. The code is `rust/sargo/src/rl/` and `rust/sargo/graph-core/src/graphgps/lora/`; the design is in `baby_thinker/doc/graphgps_rl/`. Run it with `sargo rl ...` (command line) or `POST /v1/rl/train` (per-user, in the background); see [the sargo README](https://github.com/deepblue-phoenix/gligabao/blob/main/rust/sargo/README.md) for every flag.
+
+## The pieces
+
+**Adapter.** For selected weight matrices `W` (by default the attention and FFN ones) the model uses `W + (alpha/rank) B A` with `A` (rank x in) random and `B` (out x rank) zero, so a new adapter changes nothing. Only `A` and `B` train. There is no autograd in sargo: the gradient of the full weight `G` is computed as usual and projected, `dL/dB = s G A^T`, `dL/dA = s B^T G`. The file is `adapter.lora` (magic `GLRA`, with a hash of the base parameters: an adapter for another base is an error). GCNII\* models are refused. A rank above `hidden/4` is refused unless forced (CLI).
+
+**Policy.** GraphGPS is not autoregressive, so a candidate is a draw from a distribution the model already defines:
+
+| Task | Candidate `y` | `log pi(y)` |
+| --- | --- | --- |
+| `classify` | a class | `z_y - logsumexp(z)`, `z` the class logits |
+| `link` | for a new node, which of the other nodes it links to | `sum_v y_v log p_v + (1 - y_v) log(1 - p_v)`, `p_v` the link head's probability for (new node, `v`) |
+
+The gradient of `log pi` is minus the gradient of the cross-entropy (class) or of the link BCE (link, scaled by the number of pairs), which the engine already computes. The reference policy is the same model with the adapter off, so there is no second copy of the weights.
+
+**Judge.** Per candidate, Anthropic's model (`[rl.judge] model`) is asked through a forced `submit_score` tool at temperature 0 for a score in 0..1 against a versioned rubric (`rubric_v1.md` for classes, `rubric_link_v1.md` for links). It sees a deterministic text of the graph (summarised above `max_graph_tokens`) and the candidate, never the gold label nor the model's probabilities. One retry, then the candidate is dropped (never scored 0). Identical candidates are scored once, scores are cached in `rl_cache.jsonl`, and `max_judge_calls` caps the cost of a job.
+
+**GRPO.** Per graph, `k` candidates are drawn; the advantage is the reward minus the group mean over the group's std (`A_k`; a group with no spread carries no signal and is skipped). The loss per candidate is the PPO-clipped surrogate with a k3 KL penalty to the base (`beta`), `inner_epochs` passes per rollout, Adam on the adapter only, global gradient clip 1.
+
+## Safety
+
+After each epoch the adapter and the base are compared on held-out graphs (`holdout`): the mean judge reward of the greedy answer, and the **gold accuracy** (the class right; for links the F1 of the proposed links against the hidden ones). The best adapter by held-out reward is kept. The job stops early when the mean KL to the base over an epoch is above `kl_max`, when the gold accuracy falls more than `acc_tolerance` below the base's (the judge reward went up while the model got worse: reward hacking), or when the judge budget is spent. `sargo rl judge-check` (class task) tells before training whether the judge is better than chance on known labels; if not, revisit the rubric.
+
+## The link task
+
+A node arrives in a graph with some of its links known; the model proposes the rest. Cases are cut from the training graphs like `sargo gcnii eval-link` does: `nodes` nodes (default 3) with at least two neighbours are taken out of each graph, a `reveal` share (default 0.5) of their links is given as known, the others are the hidden gold targets. The policy decides on the nodes the new node is not yet linked to. The base needs a link head (see [Heads](/algos/gcnii-heads)); the head is not trained, only the encoder through the adapter.
+
+## HTTP
+
+Needs `[rl] enabled = true`, `[gcnii] models_dir`, a trained **GraphGPS** user model (for `link` one with a link head) and an Anthropic key.
+
+| Route | Body | Reply |
+| --- | --- | --- |
+| `POST /v1/rl/train` | `{"user_id", "graphs": [{n, edges, nodes?, class?}], "task"?, "k"?, "beta"?, "clip"?, "lr"?, "epochs"?, "inner_epochs"?, "batch"?, "kl_max"?, "holdout"?, "rank"?, "alpha"?, "targets"?, "judge_model"?, "max_judge_calls"?, "seed"?, "nodes"?, "reveal"?}` | `202 {"user_id", "job"}`; `400` bad data or parameter, a GCNII\* model, a link task without a link head; `404` no model; `409` already training; `503` rl off or no judge key |
+| `POST /v1/rl/train/status` | `{"user_id"}` | `{"user_id", "adapter", "job"}`, `job.status` is `running` (`epoch`, `step`, `mean_reward`, `kl`, `judge_calls`, `cache_hits`), `done`, `failed`, `cancelled` or `budget` |
+| `POST /v1/rl/train/cancel` | `{"user_id"}` | `202` like the status; `409` if none runs; the user's adapter stays |
+
+The defaults are `[rl.defaults]` and `[rl.judge]`; `max_judge_calls` of a request cannot exceed `[rl.judge] max_calls_per_job`. The classify task needs a `class` per graph (it is only the gold label of the check above). A finished job reports the held-out `base_reward` / `base_accuracy` and `reward` / `accuracy`, `stop` (`finished`, `kl_max`, `accuracy_drop`, `budget`), `updates`, `judge_calls` and `saved`. The adapter is written to `<models_dir>/<hex user>/adapter.lora` only when it beat the base on the held-out reward; `rl_cache.jsonl` and `rl_runs/<unix time>.json` (parameters, held-out numbers, the log of every update) are next to it. A cancelled or failed job writes nothing.
+
+`POST /v1/gcnii/infer`, `/embed`, `/link` and `/link/eval` take `"adapter": true | false`: by default the adapter is used when the user has one that fits the model (one made for an older base is ignored); `true` without a usable one is a `400`. The sargo schema is `rust/sargo/inference.schema.json`.
+
+## Limits
+
+- A judge is only as good as its rubric and Haiku's reading of a serialized graph: a rank-2 adapter on a small `hidden` may gain little. Check the held-out numbers before relying on an adapter.
+- The classify task has a tiny action space, so groups often have no variance (watch the skip rate); the link task has a large one.
+- Adam's state is not saved: a new training starts a new adapter (the judge cache makes it cheaper). Retraining the base model makes an old adapter unusable.
+- gligabao's Go side does not call these routes yet.

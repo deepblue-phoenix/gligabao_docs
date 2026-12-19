@@ -48,3 +48,5 @@ The model kind is kept in the run's meta (`model`, in the `gcnii.v1` meta) and i
 - **Memory and time.** The global attention is dense: time `O(n² · hidden)` per layer, memory `O(n · hidden)` (the attention works row by row, an `n × n` matrix is never built). The RWSE costs `O(n · K · edges)`. Meant for graphs up to about 2000 nodes; GCNII* stays linear in the edges.
 - **No sparse global branch.** Every node sees every node, so the model cannot tell a long-range link from no link by the graph alone; the structure enters through the RWSE and the local branch.
 - **Not checked on real data yet.** The tests check the gradients against finite differences and that the model learns a toy problem (`cargo test --workspace` in `rust/sargo`); the quality on the gligabao datasets is not measured.
+
+A user's GraphGPS model can be improved from AI feedback with a LoRA adapter: see [Training GraphGPS from AI feedback](/algos/graphgps-rl).

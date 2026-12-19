@@ -4,6 +4,17 @@ All notable changes to the gligabao documentation site are documented here. The 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this site is versioned on its own with
 [Semantic Versioning](https://semver.org/) (separately from `../gligabao`).
 
+## [0.74.0] - 2026-12-12
+
+Documents gligabao 0.280.0 to 0.283.0 (RLAIF training of GraphGPS, richer `enrich` result in `gligabao-sargo`).
+
+### Added
+- New page **Training GraphGPS from AI feedback** (`algos/graphgps-rl`): the LoRA adapter, the judge, GRPO, the safety stops, the link task and the `/v1/rl/train*` routes (the `adapter` option of the gcnii routes included).
+
+### Changed
+- **sargo-python** guide: `enrich` takes `model` and `metrics` and its `Enrichment` result has the model kind, the ontology graph, the enriched graph, the edge probabilities, all pair probabilities and optional metrics.
+- **GraphGPS** page links to the new RLAIF page.
+
 ## [0.73.0] - 2026-12-10
 
 Documents gligabao 0.268.2 to 0.279.0 (graph model heads, metrics, GATII* removed, gfs, Qwen3-Embedding).
